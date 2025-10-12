@@ -2,6 +2,8 @@
   "buildCommand": "next build",
   "devCommand": "next dev",
   "functions": {
-    "app/api/python/**/*.py": { "runtime": "@vercel/python@3.12" }
+    "app/api/python/**/*.py": {
+      "runtime": "python3.12"
+    }
   }
 }
