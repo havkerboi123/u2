@@ -1,7 +1,10 @@
 export const runtime = 'nodejs';
 export const revalidate = 0;
 
-export async function GET(_req: Request, { params }: { params: { id: string } }) {
+export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+  // In Next.js 15, params is now a Promise, so we need to await it
+  const { id } = await params;
+  
   try {
     const spreadsheetId = (globalThis as any).process?.env?.GOOGLE_SHEETS_SPREADSHEET_ID as
       | string
@@ -15,11 +18,9 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
         headers: { 'Content-Type': 'application/json' },
       });
     }
-
     const { google } = await import('googleapis');
     const fs = await import('node:fs/promises');
     const path = await import('node:path');
-
     const projectRoot = process.cwd();
     let absoluteCreds = path.resolve(projectRoot, credsPath);
     try {
@@ -29,14 +30,12 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
     }
     const raw = await fs.readFile(absoluteCreds, 'utf-8');
     const creds = JSON.parse(raw);
-
     const jwt = new google.auth.JWT({
       email: creds.client_email,
       key: creds.private_key,
       scopes: ['https://www.googleapis.com/auth/spreadsheets.readonly'],
     });
     const sheets = google.sheets({ version: 'v4', auth: jwt });
-
     const valuesRes = await sheets.spreadsheets.values.get({
       spreadsheetId,
       range: 'Sheet1!A:K',
@@ -50,14 +49,13 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
     }
     const header = rows[0];
     const idIdx = header.indexOf('id');
-    const match = rows.find((r) => r[idIdx] === params.id);
+    const match = rows.find((r) => r[idIdx] === id);
     if (!match) {
       return new Response(JSON.stringify({ ok: false, error: 'Not found' }), {
         status: 404,
         headers: { 'Content-Type': 'application/json' },
       });
     }
-
     // Reconstruct a minimal report response based on columns we stored
     const obj: any = {};
     header.forEach((h: string, i: number) => (obj[h] = match[i]));
@@ -72,5 +70,3 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
     });
   }
 }
-
-

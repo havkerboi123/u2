@@ -30,7 +30,7 @@ const animationProps = {
     scale: 0,
   },
   transition: {
-    type: 'spring',
+    type: 'spring' as const,
     stiffness: 675,
     damping: 75,
     mass: 1,
@@ -183,7 +183,10 @@ export function MediaTiles({ chatOpen }: MediaTilesProps) {
                   {...animationProps}
                   trackRef={cameraTrack}
                   transition={{
-                    ...animationProps.transition,
+                    type: 'spring' as const,
+                    stiffness: 675,
+                    damping: 75,
+                    mass: 1,
                     delay: chatOpen ? 0 : 0.15,
                   }}
                   className="h-[90px]"
@@ -198,7 +201,10 @@ export function MediaTiles({ chatOpen }: MediaTilesProps) {
                   {...animationProps}
                   trackRef={screenShareTrack}
                   transition={{
-                    ...animationProps.transition,
+                    type: 'spring' as const,
+                    stiffness: 675,
+                    damping: 75,
+                    mass: 1,
                     delay: chatOpen ? 0 : 0.15,
                   }}
                   className="h-[90px]"

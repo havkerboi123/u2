@@ -32,7 +32,12 @@ function arrayBufferToBase64(ab: ArrayBuffer): string {
   return btoa(binary);
 }
 
-async function fileToDataUrl(file: any): Promise<string> {
+// Type guard to check if FormDataEntryValue is a File
+function isFile(value: FormDataEntryValue | null): value is File {
+  return value instanceof File;
+}
+
+async function fileToDataUrl(file: File): Promise<string> {
   const arrayBuffer = await file.arrayBuffer();
   const base64 = arrayBufferToBase64(arrayBuffer);
   const mime = file.type || 'image/png';
@@ -50,7 +55,7 @@ export async function POST(req: Request) {
     const form = await req.formData();
     const file = form.get('image');
 
-    if (!file || typeof file.arrayBuffer !== 'function') {
+    if (!file || !isFile(file)) {
       return new Response(
         JSON.stringify({ success: false, error: 'No image file provided', message: 'Upload a PNG with key "image"' }),
         { status: 400, headers: { 'Content-Type': 'application/json' } }
@@ -268,5 +273,3 @@ export async function POST(req: Request) {
     );
   }
 }
-
-
