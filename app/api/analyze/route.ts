@@ -17,6 +17,8 @@ type AnalysisData = {
   type: string;
   levels: TestLevel[];
   concerns: string[];
+  summary?: string;
+  audioUrl?: string;
 };
 
 function generateTwoDigitId(): string {
@@ -30,15 +32,16 @@ function arrayBufferToBase64(ab: ArrayBuffer): string {
   return btoa(binary);
 }
 
-async function fileToDataUrl(file: File): Promise<string> {
-  const base64 = arrayBufferToBase64(await file.arrayBuffer());
+async function fileToDataUrl(file: any): Promise<string> {
+  const arrayBuffer = await file.arrayBuffer();
+  const base64 = arrayBufferToBase64(arrayBuffer);
   const mime = file.type || 'image/png';
   return `data:${mime};base64,${base64}`;
 }
 
 const SIMPLE_MEDICAL_PROMPT = `You are a medical report analyzer that helps patients understand their test results in simple language.
 
-Return STRICT JSON with keys: type (string), levels (array of {name, value, reference_range, what_it_is, your_level_means, why_it_matters, possible_causes}), concerns (array of strings).
+Return STRICT JSON with keys: type (string), levels (array of {name, value, reference_range, what_it_is, your_level_means, why_it_matters, possible_causes}), concerns (array of strings), summary (string - 2-3 line summary of the overall report).
 No extra text. If unknown, use null or empty arrays.
 `;
 
@@ -47,14 +50,14 @@ export async function POST(req: Request) {
     const form = await req.formData();
     const file = form.get('image');
 
-    if (!(file instanceof File)) {
+    if (!file || typeof file.arrayBuffer !== 'function') {
       return new Response(
         JSON.stringify({ success: false, error: 'No image file provided', message: 'Upload a PNG with key "image"' }),
         { status: 400, headers: { 'Content-Type': 'application/json' } }
       );
     }
 
-    const filename = (file as File).name || 'upload.png';
+    const filename = file.name || 'upload.png';
     const lower = filename.toLowerCase();
     if (!lower.endsWith('.png')) {
       return new Response(
@@ -122,8 +125,9 @@ export async function POST(req: Request) {
                 },
               },
               concerns: { type: 'array', items: { type: 'string' } },
+              summary: { type: 'string' },
             },
-            required: ['type', 'levels', 'concerns'],
+            required: ['type', 'levels', 'concerns', 'summary'],
           },
           strict: true,
         },
@@ -164,6 +168,78 @@ export async function POST(req: Request) {
       );
     }
 
+    // Convert English summary to Urdu and generate audio using UpliftAI
+    let audioUrl: string | undefined;
+    if (data.summary) {
+      try {
+        // First, translate English summary to Urdu
+        const translationResponse = await fetch('https://api.openai.com/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${apiKey}`,
+          },
+          body: JSON.stringify({
+            model: 'gpt-4o-2024-08-06',
+            temperature: 0.3,
+            messages: [
+              { 
+                role: 'system', 
+                content: 'You are a medical translator. Translate the given English medical summary to Urdu. Keep it natural and easy to understand for patients. Return only the Urdu translation, no additional text.' 
+              },
+              { 
+                role: 'user', 
+                content: `Translate this medical summary to Urdu: ${data.summary}` 
+              }
+            ]
+          })
+        });
+
+        let urduText = data.summary; // fallback to English if translation fails
+        if (translationResponse.ok) {
+          const translationJson = await translationResponse.json();
+          const translatedText = translationJson?.choices?.[0]?.message?.content?.trim();
+          if (translatedText) {
+            urduText = translatedText;
+          }
+        }
+
+        // Generate audio using UpliftAI with Urdu text
+        const upliftApiKey = (globalThis as any).process?.env?.UPLIFTAI_API_KEY as string | undefined;
+        if (upliftApiKey) {
+          const audioResponse = await fetch('https://api.upliftai.org/v1/synthesis/text-to-speech', {
+            method: 'POST',
+            headers: {
+              'Authorization': `Bearer ${upliftApiKey}`,
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+              "voiceId": "v_8eelc901",
+              "text": urduText,
+              "outputFormat": "MP3_22050_128"
+            })
+          });
+
+          if (audioResponse.ok) {
+            // Get audio duration from headers
+            const audioDuration = audioResponse.headers.get('x-uplift-ai-audio-duration');
+            console.log(`Audio duration: ${audioDuration}ms`);
+
+            // The response body is an audio blob
+            const audioBlob = await audioResponse.blob();
+            
+            // Convert blob to base64 data URL for frontend
+            const audioArrayBuffer = await audioBlob.arrayBuffer();
+            const audioBase64 = arrayBufferToBase64(audioArrayBuffer);
+            audioUrl = `data:audio/mp3;base64,${audioBase64}`;
+          }
+        }
+      } catch (error) {
+        console.error('Text-to-speech conversion failed:', error);
+        // Continue without audio if TTS fails
+      }
+    }
+
     const id = generateTwoDigitId();
     // Save to Google Sheets (best-effort)
     try {
@@ -177,7 +253,12 @@ export async function POST(req: Request) {
     } catch {}
 
     return new Response(
-      JSON.stringify({ success: true, id, timestamp: new Date().toISOString(), data }),
+      JSON.stringify({ 
+        success: true, 
+        id, 
+        timestamp: new Date().toISOString(), 
+        data: { ...data, audioUrl } 
+      }),
       { status: 200, headers: { 'Content-Type': 'application/json' } }
     );
   } catch (err: any) {

@@ -29,6 +29,8 @@ type AnalysisResponse = {
     type: string;
     levels: AnalysisLevel[];
     concerns: string[];
+    summary?: string;
+    audioUrl?: string;
   };
   error?: string;
   message?: string;
@@ -44,6 +46,8 @@ export default function Welcome({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [analysis, setAnalysis] = useState<AnalysisResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [isPlayingAudio, setIsPlayingAudio] = useState(false);
+  const [isMakingCall, setIsMakingCall] = useState(false);
 
   const canStart = useMemo(() => analysis?.success === true, [analysis]);
   const showStartDisabled = disabled || !canStart;
@@ -87,6 +91,50 @@ export default function Welcome({
       setIsSubmitting(false);
     }
   }, [selectedFile]);
+
+  const playAudio = useCallback(async () => {
+    if (!analysis?.data?.audioUrl) return;
+    
+    setIsPlayingAudio(true);
+    try {
+      const audio = new Audio(analysis.data.audioUrl);
+      audio.onended = () => setIsPlayingAudio(false);
+      audio.onerror = () => setIsPlayingAudio(false);
+      await audio.play();
+    } catch (error) {
+      console.error('Audio playback failed:', error);
+      setIsPlayingAudio(false);
+    }
+  }, [analysis]);
+
+  const makeCall = useCallback(async () => {
+    setIsMakingCall(true);
+    try {
+      const response = await fetch('/api/make-call', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          phoneNumber: "+9203028673105", // Your phone number
+          roomName: analysis?.id ? `medvoice-${analysis.id}` : 'medvoice-general'
+        })
+      });
+
+      const result = await response.json();
+      if (result.success) {
+        console.log('Call initiated successfully:', result);
+        // You could show a success message here
+      } else {
+        console.error('Call failed:', result.error);
+        // You could show an error message here
+      }
+    } catch (error) {
+      console.error('Call request failed:', error);
+    } finally {
+      setIsMakingCall(false);
+    }
+  }, [analysis]);
 
   return (
     <main className="min-h-dvh bg-[radial-gradient(ellipse_at_top,rgba(34,211,238,0.10),transparent_55%),linear-gradient(to_bottom,#0b1220,#0b1220)] text-slate-100">
@@ -143,19 +191,72 @@ export default function Welcome({
                         {analysis.data.type}
                       </span>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs text-slate-300">ID</span>
-                      <code className="rounded-md bg-white/10 px-2 py-1 font-mono text-sm text-cyan-200">
+                  </div>
+
+                  {/* Report ID Box */}
+                  <div className="mt-4 rounded-xl border border-purple-400/20 bg-purple-400/5 p-4">
+                    <div className="mb-3 flex items-center gap-2 text-purple-300">
+                      <span className="inline-block h-2 w-2 rounded-full bg-purple-300" />
+                      <span className="text-sm font-semibold">Report ID</span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <code className="rounded-md bg-white/10 px-3 py-2 font-mono text-lg text-purple-200">
                         {analysis.id}
                       </code>
                       <button
                         onClick={() => navigator.clipboard?.writeText(analysis.id).catch(() => {})}
-                        className="rounded-md border border-white/10 px-2 py-1 text-xs text-slate-200 hover:bg-white/10"
+                        className="rounded-md border border-purple-400/30 bg-purple-400/10 px-3 py-2 text-sm font-medium text-purple-200 transition hover:bg-purple-400/20"
                       >
-                        Copy
+                        Copy ID
                       </button>
                     </div>
                   </div>
+
+                  {/* Summary */}
+                  {analysis.data.summary && (
+                    <div className="mt-4 rounded-xl border border-blue-400/20 bg-blue-400/5 p-4">
+                      <div className="mb-3 flex items-center gap-2 text-blue-300">
+                        <span className="inline-block h-2 w-2 rounded-full bg-blue-300" />
+                        <span className="text-sm font-semibold">Summary</span>
+                      </div>
+                      <p className="text-sm text-blue-100/90 leading-relaxed">
+                        {analysis.data.summary}
+                      </p>
+                    </div>
+                  )}
+
+                  {/* Audio Playback Section */}
+                  {analysis.data.audioUrl && (
+                    <div className="mt-4 rounded-xl border border-green-400/20 bg-green-400/5 p-4">
+                      <div className="mb-3 flex items-center gap-2 text-green-300">
+                        <span className="inline-block h-2 w-2 rounded-full bg-green-300" />
+                        <span className="text-sm font-semibold">Audio Summary</span>
+                      </div>
+                      
+                      <div className="flex items-center justify-center">
+                        <button
+                          onClick={playAudio}
+                          disabled={isPlayingAudio}
+                          className="inline-flex items-center gap-2 rounded-lg border border-green-400/30 bg-green-400/10 px-6 py-3 text-sm font-medium text-green-200 transition hover:bg-green-400/20 disabled:opacity-50"
+                        >
+                          {isPlayingAudio ? (
+                            <>
+                              <span className="inline-block h-3 w-3 rounded-full bg-green-300 animate-pulse" />
+                              چل رہا ہے...
+                            </>
+                          ) : (
+                            <>
+                              <span className="text-green-300 text-lg">🔊</span>
+                              سنو
+                            </>
+                          )}
+                        </button>
+                      </div>
+                      <div className="mt-2 text-xs text-green-300/70 text-center">
+                        Text-to-Speech powered by UpliftAI
+                      </div>
+                    </div>
+                  )}
 
                   {/* Concerns */}
                   {analysis.data.concerns.length > 0 && (
@@ -218,6 +319,24 @@ export default function Welcome({
                   className="inline-flex items-center justify-center rounded-xl bg-white px-5 py-3 font-medium text-slate-900 shadow transition hover:shadow-lg focus:ring-4 focus:ring-cyan-500 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {startButtonText}
+                </button>
+
+                {/* Talk on Call Button */}
+                <button
+                  onClick={makeCall}
+                  disabled={isMakingCall}
+                  className="inline-flex items-center justify-center rounded-xl bg-green-600 px-5 py-3 font-medium text-white shadow transition hover:bg-green-700 focus:ring-4 focus:ring-green-500 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {isMakingCall ? (
+                    <>
+                      <span className="inline-block h-4 w-4 rounded-full bg-white animate-pulse mr-2" />
+                      Calling...
+                    </>
+                  ) : (
+                    <>
+                      📞 Talk on Call
+                    </>
+                  )}
                 </button>
 
                 <a
