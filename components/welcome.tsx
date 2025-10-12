@@ -349,12 +349,11 @@ export default function Welcome({
             <div className="grid md:grid-cols-2 gap-8 items-center">
               <div>
                 <div className="inline-block rounded-full border border-border bg-background px-3 py-1 text-xs text-muted-foreground mb-3">
-                  Real world testing
+                  we touched some grass
                 </div>
-                <h3 className="text-2xl font-semibold mb-3">Tested with real patients</h3>
+                <h3 className="text-2xl font-semibold mb-3">Tested real time , real world.</h3>
                 <p className="text-muted-foreground leading-relaxed">
-                  We trialed the experience in a hospital and watched patients finally understand their lab results.
-                  That's when we knew this needed to exist.
+                  We took it to the nearby hospital to test and get feedback from actual medical staff. Took a random picture for this hackathon memory hehe.
                 </p>
               </div>
               <div>
