@@ -1,9 +1,4 @@
 {
   "buildCommand": "next build",
-  "devCommand": "next dev",
-  "functions": {
-    "app/api/python/**/*.py": {
-      "runtime": "python3.12"
-    }
-  }
+  "devCommand": "next dev"
 }
