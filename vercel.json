@@ -1,0 +1,7 @@
+{
+  "functions": {
+    "api/python/make-call.py": {
+      "runtime": "python3.12"
+    }
+  }
+}
