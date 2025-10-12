@@ -1,7 +1,7 @@
 {
+  "buildCommand": "next build",
+  "devCommand": "next dev",
   "functions": {
-    "api/python/make-call.py": {
-      "runtime": "python3.12"
-    }
+    "api/**/*.py": { "runtime": "@vercel/python@3.12" }
   }
 }
