@@ -1,5 +1,5 @@
-import { headers } from 'next/headers';
-import { getAppConfig } from '@/lib/utils';
+import { headers } from "next/headers";
+import { getAppConfig } from "@/lib/utils";
 
 interface AppLayoutProps {
   children: React.ReactNode;
@@ -27,8 +27,9 @@ export default async function AppLayout({ children }: AppLayoutProps) {
             className="hidden size-6 dark:block"
           />
         </a>
+
         <span className="text-foreground font-mono text-xs font-bold tracking-wider uppercase">
-          Built with{' '}
+          Built with{" "}
           <a
             target="_blank"
             rel="noopener noreferrer"
@@ -39,6 +40,7 @@ export default async function AppLayout({ children }: AppLayoutProps) {
           </a>
         </span>
       </header>
+
       {children}
     </>
   );

@@ -99,7 +99,7 @@ export function App({ appConfig }: AppProps) {
     };
   }, [room, sessionStarted, appConfig.isPreConnectBufferEnabled, reportId, reportData]);
 
-  const { startButtonText } = appConfig;
+  const { startButtonText } = "Talk over Web";
 
   return (
     <main>
